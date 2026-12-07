@@ -4577,18 +4577,29 @@ class TuxTerminalApp {
       }
     });
 
+    // Interceptar clic con la rueda del ratón (botón central) en capture-phase.
+    // En Linux, xterm.js y Chromium pegan de forma nativa la selección primaria de X11 (PRIMARY)
+    // al soltar el botón central sobre el textarea interno; si además ejecutamos pasteToTerminal(),
+    // se pegaban ambos contenidos (PRIMARY + CLIPBOARD). Bloquear mousedown/mouseup/auxclick en
+    // capture-phase evita el pegado nativo de PRIMARY y deja únicamente nuestro pegado del portapapeles.
     bodyEl.addEventListener('auxclick', (e) => {
       if (e.button === 1) { // Middle click paste in Linux
         e.preventDefault();
+        e.stopImmediatePropagation();
         this.setActiveTerminal(node.id);
         this.pasteToTerminal(node.id);
       }
-    });
+    }, true);
 
-    // Interceptar clics de botón derecho en capture-phase si la configuración lo indica.
-    // Esto evita que xterm.js capture el clic y le envíe secuencias de escape a aplicaciones
-    // con soporte de ratón activo (como tmux, vim o htop), impidiendo menús de texto superpuestos.
+    // Interceptar clics de botón central (1) y botón derecho (2) en capture-phase.
+    // Para el botón derecho, evita que xterm.js capture el clic y le envíe secuencias de escape
+    // a aplicaciones con soporte de ratón activo (como tmux, vim o htop), impidiendo menús superpuestos.
     bodyEl.addEventListener('mousedown', (e) => {
+      if (e.button === 1) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return;
+      }
       if (e.button === 2) {
         const intercept = this.config?.interceptRightClick !== false;
         if (intercept && !e.shiftKey) {
@@ -4598,6 +4609,11 @@ class TuxTerminalApp {
     }, true);
 
     bodyEl.addEventListener('mouseup', (e) => {
+      if (e.button === 1) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return;
+      }
       if (e.button === 2) {
         const intercept = this.config?.interceptRightClick !== false;
         if (intercept && !e.shiftKey) {
